@@ -1,19 +1,34 @@
 # task.yaml
 apiVersion: ax.io/v1alpha1
+kind: Gateway
+metadata:
+  name: github
+spec:
+  egress:
+    - https:
+        hostnames: ["github.com"]
+---
+apiVersion: ax.io/v1alpha1
 kind: Workspace
 metadata:
   name: golang
 spec:
-  git:
-    - repo: https://github.com/golang/go.git
-      branch: "my-fix"
+  profile:
+    image: "ghcr.io/my-org/agent@sha256:..."
+  setup:
+    gateway:
+      name: github
+    git:
+      - repo: https://github.com/golang/go.git
+        ref: "my-fix"
 ---
 apiVersion: ax.io/v1alpha1
 kind: Task
 metadata:
   name: test
 spec:
-  workspaces:
-    - name: golang
-      goal: "Ensure that Go tool chain is available and is built from source"
-  debug: true   # enable ssh'ing
+  goal:
+    text: "Fix what's broken please."
+  workspace:
+    name: golang
+  debug: true   # enables `ax ssh`
