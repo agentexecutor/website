@@ -66,57 +66,65 @@
   </div>
   <pre class="term" id="term" aria-live="off"><code><span class="prompt">$</span> <span class="cmd">cat task.yaml</span>
 <span class="out">apiVersion: ax.io/v1alpha1</span>
+<span class="out">kind: Gateway</span>
+<span class="out">metadata:</span>
+<span class="out">  name: github</span>
+<span class="out">spec:</span>
+<span class="out">  egress:</span>
+<span class="out">    - https:</span>
+<span class="out">        hostnames: [&#34;github.com&#34;]</span>
+<span class="out">---</span>
+<span class="out">apiVersion: ax.io/v1alpha1</span>
 <span class="out">kind: Workspace</span>
 <span class="out">metadata:</span>
 <span class="out">  name: golang</span>
 <span class="out">spec:</span>
-<span class="out">  git:</span>
-<span class="out">    - repo: https://github.com/golang/go.git</span>
-<span class="out">      branch: &#34;my-fix&#34;</span>
+<span class="out">  profile:</span>
+<span class="out">    image: &#34;ghcr.io/my-org/agent@sha256:...&#34;</span>
+<span class="out">  setup:</span>
+<span class="out">    gateway:</span>
+<span class="out">      name: github</span>
+<span class="out">    git:</span>
+<span class="out">      - repo: https://github.com/golang/go.git</span>
+<span class="out">        ref: &#34;my-fix&#34;</span>
 <span class="out">---</span>
 <span class="out">apiVersion: ax.io/v1alpha1</span>
 <span class="out">kind: Task</span>
 <span class="out">metadata:</span>
 <span class="out">  name: test</span>
 <span class="out">spec:</span>
-<span class="out">  workspaces:</span>
-<span class="out">    - name: golang</span>
-<span class="out">      goal: &#34;Ensure that Go tool chain is available and is built from source&#34;</span>
+<span class="out">  goal:</span>
+<span class="out">    text: &#34;Fix what&#39;s broken please.&#34;</span>
+<span class="out">  workspace:</span>
+<span class="out">    name: golang</span>
 <span class="out">  debug: true</span>
 <span class="prompt">$</span> <span class="cmd">ax apply -f task.yaml</span>
+<span class="out">gateway.ax.io/github created</span>
 <span class="out">workspace.ax.io/golang created</span>
 <span class="out">task.ax.io/test created</span>
-<span class="prompt">$</span> <span class="cmd">ax describe task test</span>
-<span class="out">Name:         test</span>
-<span class="out">Atespace:     default</span>
-<span class="out">Phase:        Running</span>
-<span class="out">Actor:        test</span>
-<span class="out">Worker IP:    10.20.3.67</span>
-<span class="out">Workspace:    golang  path=/workspace</span>
-<span class="out"></span>
-<span class="out">Conditions:</span>
-<span class="out">  TYPE            STATUS  REASON         MESSAGE</span>
-<span class="out">  Ready           True    TaskRunning</span>
-<span class="out">  WorkspaceReady  True    SetupComplete</span>
 <span class="prompt">$</span> <span class="cmd">ax get tasks</span>
-<span class="out">NAME   ATESPACE   PHASE     ACTOR   WORKER-IP    AGE</span>
-<span class="out">test   default    Running   test    10.20.3.67   5s</span>
+<span class="out">NAME   ATESPACE   STATE       ACTOR   AGE</span>
+<span class="out">test   default    Suspended   test    2s</span>
+<span class="prompt">$</span> <span class="cmd">ax resume task test</span>
+<span class="out">task.ax.io/test resumed</span>
+<span class="prompt">$</span> <span class="cmd">ax get tasks</span>
+<span class="out">NAME   ATESPACE   STATE     ACTOR   AGE</span>
+<span class="out">test   default    Running   test    8s</span>
 <span class="prompt">$</span> <span class="cmd">ax ssh test -- ls /workspace</span>
 <span class="out">go</span>
-<span class="prompt">$</span> <span class="cmd">ax ssh test -- cd /workspace/go &amp;&amp; go build ./...</span>
-<span class="prompt">$</span> <span class="cmd">ax ssh test -- ps -o pid,cmd</span>
-<span class="out">  PID CMD</span>
-<span class="out">    1 /usr/local/bin/ax-task-runner</span>
-<span class="out">   12 go build ./...</span>
-<span class="prompt">$</span> <span class="cmd">ax ssh test -- touch notes.txt</span>
+<span class="prompt">$</span> <span class="cmd">ax ssh test -- ps -eo pid,args</span>
+<span class="out">  PID COMMAND</span>
+<span class="out">    1 /opt/ax/ax-runner</span>
+<span class="out">    9 /usr/local/bin/ax-launcher</span>
+<span class="out">   24 ps -eo pid,args</span>
+<span class="prompt">$</span> <span class="cmd">ax ssh test -- touch /workspace/notes.txt</span>
 <span class="prompt">$</span> <span class="cmd">ax suspend task test</span>
 <span class="out">task.ax.io/test suspended</span>
 <span class="prompt">$</span> <span class="cmd">ax resume task test</span>
 <span class="out">task.ax.io/test resumed</span>
-<span class="prompt">$</span> <span class="cmd">ax ssh test -- ls notes.txt</span>
+<span class="prompt">$</span> <span class="cmd">ax ssh test -- ls /workspace</span>
+<span class="out">go</span>
 <span class="out">notes.txt</span>
-<span class="prompt">$</span> <span class="cmd">ax suspend task test</span>
-<span class="out">task.ax.io/test suspended</span>
 <span class="prompt">$</span> <span class="cmd">ax delete task test</span>
 <span class="out">task.ax.io/test deleted</span>
 </code></pre>
@@ -128,7 +136,7 @@
     if (!el) return;
     if (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
 
-    var steps = [{"cmd":"cat task.yaml","out":["apiVersion: ax.io/v1alpha1","kind: Workspace","metadata:","  name: golang","spec:","  git:","    - repo: https://github.com/golang/go.git","      branch: \"my-fix\"","---","apiVersion: ax.io/v1alpha1","kind: Task","metadata:","  name: test","spec:","  workspaces:","    - name: golang","      goal: \"Ensure that Go tool chain is available and is built from source\"","  debug: true"],"slow":[0,20,20,20,20,20,20,20,20,20,20,20,20,20,20,20,20,20]},{"cmd":"ax apply -f task.yaml","out":["workspace.ax.io/golang created","task.ax.io/test created"]},{"cmd":"ax describe task test","out":["Name:         test","Atespace:     default","Phase:        Running","Actor:        test","Worker IP:    10.20.3.67","Workspace:    golang  path=/workspace","","Conditions:","  TYPE            STATUS  REASON         MESSAGE","  Ready           True    TaskRunning","  WorkspaceReady  True    SetupComplete"]},{"cmd":"ax get tasks","out":["NAME   ATESPACE   PHASE     ACTOR   WORKER-IP    AGE","test   default    Running   test    10.20.3.67   5s"]},{"cmd":"ax ssh test -- ls /workspace","out":["go"]},{"cmd":"ax ssh test -- cd /workspace/go \u0026\u0026 go build ./...","out":[]},{"cmd":"ax ssh test -- ps -o pid,cmd","out":["  PID CMD","    1 /usr/local/bin/ax-task-runner","   12 go build ./..."]},{"cmd":"ax ssh test -- touch notes.txt","out":[]},{"cmd":"ax suspend task test","out":["task.ax.io/test suspended"]},{"cmd":"ax resume task test","out":["task.ax.io/test resumed"]},{"cmd":"ax ssh test -- ls notes.txt","out":["notes.txt"]},{"cmd":"ax suspend task test","out":["task.ax.io/test suspended"]},{"cmd":"ax delete task test","out":["task.ax.io/test deleted"]}];
+    var steps = [{"cmd":"cat task.yaml","out":["apiVersion: ax.io/v1alpha1","kind: Gateway","metadata:","  name: github","spec:","  egress:","    - https:","        hostnames: [\"github.com\"]","---","apiVersion: ax.io/v1alpha1","kind: Workspace","metadata:","  name: golang","spec:","  profile:","    image: \"ghcr.io/my-org/agent@sha256:...\"","  setup:","    gateway:","      name: github","    git:","      - repo: https://github.com/golang/go.git","        ref: \"my-fix\"","---","apiVersion: ax.io/v1alpha1","kind: Task","metadata:","  name: test","spec:","  goal:","    text: \"Fix what's broken please.\"","  workspace:","    name: golang","  debug: true"],"slow":[0,30,30,30,30,30,30,30,1200,30,30,30,30,30,30,30,30,30,30,30,30,30,1200,30,30,30,30,30,30,30,30,30,30]},{"cmd":"ax apply -f task.yaml","out":["gateway.ax.io/github created","workspace.ax.io/golang created","task.ax.io/test created"]},{"cmd":"ax get tasks","out":["NAME   ATESPACE   STATE       ACTOR   AGE","test   default    Suspended   test    2s"]},{"cmd":"ax resume task test","out":["task.ax.io/test resumed"]},{"cmd":"ax get tasks","out":["NAME   ATESPACE   STATE     ACTOR   AGE","test   default    Running   test    8s"]},{"cmd":"ax ssh test -- ls /workspace","out":["go"]},{"cmd":"ax ssh test -- ps -eo pid,args","out":["  PID COMMAND","    1 /opt/ax/ax-runner","    9 /usr/local/bin/ax-launcher","   24 ps -eo pid,args"]},{"cmd":"ax ssh test -- touch /workspace/notes.txt","out":[]},{"cmd":"ax suspend task test","out":["task.ax.io/test suspended"]},{"cmd":"ax resume task test","out":["task.ax.io/test resumed"]},{"cmd":"ax ssh test -- ls /workspace","out":["go","notes.txt"]},{"cmd":"ax delete task test","out":["task.ax.io/test deleted"]}];
 
     var code = el.querySelector('code');
     var cursor;
@@ -243,10 +251,10 @@
       <a class="feature workspace" href="https://github.com/google/ax/blob/main/docs/concepts.md#workspace" rel="noopener">
         <span class="kind">Workspace</span>
         <h3>Easy workspace setup</h3>
-        <p>List the Git repos, MCP servers, and skills an agent needs, or just describe the goal. AX sets it all up in
-          every sandbox before the task starts.</p>
+        <p>List the Git repos, MCP servers, and skills an agent needs. AX sets it all up in every sandbox before the
+          task starts.</p>
       </a>
-      <a class="feature gateway" href="https://github.com/google/ax/blob/main/docs/concepts.md#gateway" rel="noopener">
+      <a class="feature gateway" href="https://github.com/google/ax/blob/main/docs/manifests.md#gateway" rel="noopener">
         <span class="kind">Gateway</span>
         <h3>Network policies</h3>
         <p>Define and quickly manage network policies. Lock traffic down to an explicit allowlist of hosts and
@@ -266,14 +274,14 @@
 <section class="section flow">
   <div class="wrap">
     <p class="eyebrow">How it works</p>
-    <h2>Scales up to billions of tasks.</h2>
+    <h2>Scales up to millions of tasks.</h2>
     <p class="lede narrow">AX runs on top of <a href="https://github.com/agent-substrate/substrate" rel="noopener">Agent Substrate</a>,
       a compute runtime designed from the ground up for massive density and fast stateful actor lifecycles.</p>
     <div class="flow-grid">
       <div class="flow-card">
-        <strong>Billions of tasks</strong>
+        <strong>Millions of tasks</strong>
         <p>Every task runs as a lightweight actor, allowing you to scale to
-          billions of concurrent agent sessions per cluster without orchestrator limits.</p>
+          millions of concurrent agent sessions per cluster without orchestrator limits.</p>
       </div>
       <div class="flow-card">
         <strong>Sub-second resumption</strong>
@@ -294,7 +302,7 @@
   <div class="wrap">
     <p class="eyebrow">Generative platform</p>
     <h2>Generative features built into the platform.</h2>
-    <p class="lede narrow">AX integrates generative AI directly into the platform. For example, if you want to set up a workspace just by explaining it in plain English, the environment is prepared automatically before your task starts.</p>
+    <p class="lede narrow">AX integrates generative AI directly into the platform. For example, describe what a task should achieve in plain English, and AX hands that goal to your agent in a workspace that is prepared before the task starts.</p>
     <div class="generative-grid">
       <div class="window window-code window-minimal">
         <div class="window-bar"><span></span><span></span><span></span><em>task.yaml</em></div>
@@ -303,15 +311,16 @@
 <span class="nt">metadata</span><span class="p">:</span>
   <span class="nt">name</span><span class="p">:</span> <span class="s">data-analysis</span>
 <span class="nt">spec</span><span class="p">:</span>
-  <span class="nt">workspaces</span><span class="p">:</span>
-    - <span class="nt">name</span><span class="p">:</span> <span class="s">python-env</span>
-      <span class="nt">goal</span><span class="p">:</span> <span class="s">"Set up a Python 3 development environment"</span></span></code></pre>
+  <span class="nt">workspace</span><span class="p">:</span>
+    <span class="nt">name</span><span class="p">:</span> <span class="s">python-env</span>
+  <span class="nt">goal</span><span class="p">:</span>
+    <span class="nt">text</span><span class="p">:</span> <span class="s">"Summarize the trends in sales.csv"</span></span></code></pre>
       </div>
       <div class="generative-list">
         <div class="generative-item">
-          <h3>Generative workspaces</h3>
-          <p>Describe what a ready environment looks like in plain English. AX hands that goal to an agent on first boot
-            to install toolchains and verify dependencies.</p>
+          <h3>Goal-driven tasks</h3>
+          <p>Describe what you want done in plain English. AX hands that goal to the agent in your image, inside a
+            workspace that is already set up.</p>
         </div>
         <div class="generative-item">
           <h3>Run anything and everything</h3>

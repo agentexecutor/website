@@ -2,56 +2,69 @@ steps:
   - cmd: "cat task.yaml"
     out:
       - "apiVersion: ax.io/v1alpha1"
+      - "kind: Gateway"
+      - "metadata:"
+      - "  name: github"
+      - "spec:"
+      - "  egress:"
+      - "    - https:"
+      - "        hostnames: [\"github.com\"]"
+      - "---"
+      - "apiVersion: ax.io/v1alpha1"
       - "kind: Workspace"
       - "metadata:"
       - "  name: golang"
       - "spec:"
-      - "  git:"
-      - "    - repo: https://github.com/golang/go.git"
-      - "      branch: \"my-fix\""
+      - "  profile:"
+      - "    image: \"ghcr.io/my-org/agent@sha256:...\""
+      - "  setup:"
+      - "    gateway:"
+      - "      name: github"
+      - "    git:"
+      - "      - repo: https://github.com/golang/go.git"
+      - "        ref: \"my-fix\""
       - "---"
       - "apiVersion: ax.io/v1alpha1"
       - "kind: Task"
       - "metadata:"
       - "  name: test"
       - "spec:"
-      - "  workspaces:"
-      - "    - name: golang"
-      - "      goal: \"Ensure that Go tool chain is available and is built from source\""
+      - "  goal:"
+      - "    text: \"Fix what's broken please.\""
+      - "  workspace:"
+      - "    name: golang"
       - "  debug: true"
-    slow: [0, 20, 20, 20, 20, 20, 20, 20, 20, 20, 20, 20, 20, 20, 20, 20, 20, 20]
+    # Delay in ms before each line above. Each manifest prints quickly, then
+    # the output holds at the "---" so it can be read before the next one.
+    slow: [0, 30, 30, 30, 30, 30, 30, 30,
+           1200, 30, 30, 30, 30, 30, 30, 30, 30, 30, 30, 30, 30, 30,
+           1200, 30, 30, 30, 30, 30, 30, 30, 30, 30, 30]
   - cmd: "ax apply -f task.yaml"
     out:
+      - "gateway.ax.io/github created"
       - "workspace.ax.io/golang created"
       - "task.ax.io/test created"
-  - cmd: "ax describe task test"
-    out:
-      - "Name:         test"
-      - "Atespace:     default"
-      - "Phase:        Running"
-      - "Actor:        test"
-      - "Worker IP:    10.20.3.67"
-      - "Workspace:    golang  path=/workspace"
-      - ""
-      - "Conditions:"
-      - "  TYPE            STATUS  REASON         MESSAGE"
-      - "  Ready           True    TaskRunning"
-      - "  WorkspaceReady  True    SetupComplete"
   - cmd: "ax get tasks"
     out:
-      - "NAME   ATESPACE   PHASE     ACTOR   WORKER-IP    AGE"
-      - "test   default    Running   test    10.20.3.67   5s"
+      - "NAME   ATESPACE   STATE       ACTOR   AGE"
+      - "test   default    Suspended   test    2s"
+  - cmd: "ax resume task test"
+    out:
+      - "task.ax.io/test resumed"
+  - cmd: "ax get tasks"
+    out:
+      - "NAME   ATESPACE   STATE     ACTOR   AGE"
+      - "test   default    Running   test    8s"
   - cmd: "ax ssh test -- ls /workspace"
     out:
       - "go"
-  - cmd: "ax ssh test -- cd /workspace/go && go build ./..."
-    out: []
-  - cmd: "ax ssh test -- ps -o pid,cmd"
+  - cmd: "ax ssh test -- ps -eo pid,args"
     out:
-      - "  PID CMD"
-      - "    1 /usr/local/bin/ax-task-runner"
-      - "   12 go build ./..."
-  - cmd: "ax ssh test -- touch notes.txt"
+      - "  PID COMMAND"
+      - "    1 /opt/ax/ax-runner"
+      - "    9 /usr/local/bin/ax-launcher"
+      - "   24 ps -eo pid,args"
+  - cmd: "ax ssh test -- touch /workspace/notes.txt"
     out: []
   - cmd: "ax suspend task test"
     out:
@@ -59,12 +72,10 @@ steps:
   - cmd: "ax resume task test"
     out:
       - "task.ax.io/test resumed"
-  - cmd: "ax ssh test -- ls notes.txt"
+  - cmd: "ax ssh test -- ls /workspace"
     out:
+      - "go"
       - "notes.txt"
-  - cmd: "ax suspend task test"
-    out:
-      - "task.ax.io/test suspended"
   - cmd: "ax delete task test"
     out:
       - "task.ax.io/test deleted"
